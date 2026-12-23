@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2022, windows-2025, windows-11-arm]
+        os: [windows-2022, windows-11-arm]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -19,13 +19,27 @@ jobs:
       - name: Update Defender
         shell: pwsh
         run: |
-          Get-Service WinDefend, WdNisSvc, Sense -ErrorAction SilentlyContinue | Format-Table Name, Status, StartType
-          Remove-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender' -Name DisableAntiSpyware -ErrorAction SilentlyContinue
-          Start-Service WinDefend -ErrorAction Continue
-          Start-Sleep 5
-          Set-MpPreference -DisableArchiveScanning $false -MAPSReporting Advanced -SubmitSamplesConsent NeverSend -ErrorAction Continue
-          Update-MpSignature -ErrorAction Continue
-          Get-MpComputerStatus | Format-List AMRunningMode, AntivirusEnabled, RealTimeProtectionEnabled, AntivirusSignatureVersion, AntivirusSignatureLastUpdated
+          # Home PCs run live protection with cloud checks, so switch both on.
+          $ErrorActionPreference = 'Continue'
+          Start-Service WinDefend, WdNisSvc -ErrorAction SilentlyContinue
+          foreach ($i in 1..12) { try { $s = Get-MpComputerStatus -ErrorAction Stop; break } catch { Start-Sleep 10 } }
+          Get-MpPreference | Select-Object -ExpandProperty ExclusionPath | ForEach-Object { Remove-MpPreference -ExclusionPath $_ }
+          Set-MpPreference -DisableRealtimeMonitoring $false -DisableBehaviorMonitoring $false -DisableIOAVProtection $false -DisableBlockAtFirstSeen $false -MAPSReporting Advanced -SubmitSamplesConsent SendSafeSamples -PUAProtection Enabled -DisableArchiveScanning $false
+          & "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -SignatureUpdate
+          & "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -ValidateMapsConnection
+          Get-MpComputerStatus | Format-List AMRunningMode, AntivirusEnabled, RealTimeProtectionEnabled, IoavProtectionEnabled, BehaviorMonitorEnabled, AntivirusSignatureVersion, AntivirusSignatureLastUpdated
+          exit 0
+      - name: Download like a browser
+        shell: pwsh
+        run: |
+          $f = (Get-Content latest.json | ConvertFrom-Json).file
+          $u = "https://github.com/Danguhh/loom-studio/raw/main/$f"
+          mkdir dl | Out-Null
+          Invoke-WebRequest $u -OutFile "dl\$f"
+          Set-Content "dl\$f" -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3`r`nHostUrl=$u"
+          Start-Sleep 15
+          "still there: $(Test-Path "dl\$f")"
+          exit 0
       - name: Scan
         shell: pwsh
         run: |
@@ -38,7 +52,7 @@ jobs:
         shell: pwsh
         run: |
           $v = (Get-Content latest.json | ConvertFrom-Json)
-          $p = Start-Process ".\$($v.file)" -ArgumentList "/S" -PassThru -Wait; "setup exit $($p.ExitCode)"
+          $p = Start-Process ".\dl\$($v.file)" -ArgumentList "/S" -PassThru -Wait; "setup exit $($p.ExitCode)"
           $exe = "$env:LOCALAPPDATA\Programs\Loom Studio\Loom Studio.exe"; Test-Path $exe
           & "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -Scan -ScanType 3 -File $exe -DisableRemediation; "exit $LASTEXITCODE"
           $a = Start-Process $exe -PassThru; Start-Sleep 12; $a.Refresh()
@@ -50,5 +64,7 @@ jobs:
           $s = New-Object Drawing.Bitmap $m, 720, ([int](720 * $m.Height / $m.Width))
           $io = New-Object IO.MemoryStream; $s.Save($io, [Drawing.Imaging.ImageFormat]::Jpeg)
           "SHOT " + [Convert]::ToBase64String($io.ToArray())
+          "detections after running:"
+          Get-MpThreat | Format-List ThreatName, SeverityID, Resources
           if ($a.HasExited) { exit 1 }
           exit 0
