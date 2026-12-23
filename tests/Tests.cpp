@@ -206,8 +206,8 @@ int main (int argc, char** argv)
                                  String (d.name) + " " + p.name + " round trip");
                       }
                   for (auto& pr : d.presets)
-                      for (auto& [k, v] : pr.values)
-                          check (d.indexOf (k) >= 0, String (d.name) + " preset uses unknown " + k);
+                      for (auto& value : pr.values)
+                          check (d.indexOf (value.first) >= 0, String (d.name) + " preset uses unknown " + value.first);
               };
               for (int i = 0; i < (int) InstrumentType::count; ++i)
                   each (def ((InstrumentType) i));
