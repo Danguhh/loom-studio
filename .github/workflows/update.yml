@@ -37,7 +37,7 @@ jobs:
           # The button sits in the lower right corner of a 480 x 480 panel in the middle of the window's content.
           $a.Refresh(); $r = New-Object Mouse+R; [Mouse]::GetWindowRect($a.MainWindowHandle, [ref]$r) | Out-Null
           "window $($r.L) $($r.T) $($r.Rr) $($r.B)"
-          [Mouse]::SetCursorPos(($r.L + $r.Rr) / 2 + 160, ($r.T + $r.B) / 2 + 217) | Out-Null
+          [Mouse]::SetCursorPos(($r.L + $r.Rr) / 2 + 150, ($r.T + $r.B) / 2 + 200) | Out-Null
           Start-Sleep 1; [Mouse]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 100; [Mouse]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
           Start-Sleep 3; Shot clicked
           Start-Sleep 45; Shot after
