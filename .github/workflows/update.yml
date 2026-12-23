@@ -1,0 +1,46 @@
+# On real Windows: installs an older version, clicks "Update now" in its popup and checks that the newest one comes up.
+name: Update from an older version
+on:
+  push:
+    branches: [update-check]
+permissions:
+  contents: read
+jobs:
+  update:
+    strategy:
+      fail-fast: false
+      matrix:
+        from: ["0.3.2", "0.3.3"]
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Add-Type 'using System; using System.Runtime.InteropServices; public class Mouse { [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, UIntPtr e); [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out R r); public struct R { public int L, T, Rr, B; } }'
+          function Shot($name) {
+            $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $m = New-Object Drawing.Bitmap $b.Width, $b.Height
+            [Drawing.Graphics]::FromImage($m).CopyFromScreen(0, 0, 0, 0, $m.Size)
+            $io = New-Object IO.MemoryStream; $m.Save($io, [Drawing.Imaging.ImageFormat]::Jpeg)
+            "SHOT $name $($b.Width)x$($b.Height) " + [Convert]::ToBase64String($io.ToArray())
+          }
+          $want = (Get-Content latest.json -Raw | ConvertFrom-Json).version
+          Start-Process ".\LoomStudio-${{ matrix.from }}-setup.exe" -ArgumentList '/S' -Wait
+          $exe = "$env:LOCALAPPDATA\Programs\Loom Studio\Loom Studio.exe"
+          "before: $((Get-Item $exe).VersionInfo.ProductVersion)"
+          $a = Start-Process $exe -PassThru
+          Start-Sleep 20
+          Shot popup
+          # The button sits in the lower right corner of a 480 x 480 panel in the middle of the window's content.
+          $a.Refresh(); $r = New-Object Mouse+R; [Mouse]::GetWindowRect($a.MainWindowHandle, [ref]$r) | Out-Null
+          "window $($r.L) $($r.T) $($r.Rr) $($r.B)"
+          [Mouse]::SetCursorPos(($r.L + $r.Rr) / 2 + 160, ($r.T + $r.B) / 2 + 217) | Out-Null
+          Start-Sleep 1; [Mouse]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 100; [Mouse]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
+          Start-Sleep 3; Shot clicked
+          Start-Sleep 45; Shot after
+          $now = (Get-Item $exe).VersionInfo.ProductVersion
+          $p = Get-Process 'Loom Studio' -ErrorAction SilentlyContinue
+          "after: $now, wanted $want, running: $($p.Count), old one gone: $($a.HasExited)"
+          if ($now -ne $want -or -not $p -or -not $a.HasExited) { exit 1 }
