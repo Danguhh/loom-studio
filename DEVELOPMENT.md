@@ -3,6 +3,8 @@
 ## Updates (0.3.2)
 - `app/Updater` reads latest.json from the public GitHub repository Danguhh/loom-studio (`LOOM_UPDATE_URL`), shows the change
   log, downloads the setup, checks its SHA-256 and runs it with `/S /UPDATE`. The setup waits for Loom to close and reopens it.
+- After a release, push main to the branch `update-check`: `update.yml` installs older versions on real Windows, clicks
+  Update now and checks that the new one opens. Wait 5 minutes first, GitHub caches latest.json that long.
 - To release: raise the version in CMakeLists.txt, add it to CHANGELOG.md and push to main. `.github/workflows/build.yml`
   builds it with Visual Studio, runs the tests, scans and starts it, then commits the setup and latest.json.
   Never move or rename latest.json: installed copies look for it.
