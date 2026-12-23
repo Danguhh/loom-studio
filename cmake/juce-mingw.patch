@@ -1,0 +1,182 @@
+diff --git a/modules/juce_audio_devices/native/juce_ASIO_windows.cpp b/modules/juce_audio_devices/native/juce_ASIO_windows.cpp
+index 90c0985..0e74313 100644
+--- a/modules/juce_audio_devices/native/juce_ASIO_windows.cpp
++++ b/modules/juce_audio_devices/native/juce_ASIO_windows.cpp
+@@ -32,6 +32,15 @@
+   ==============================================================================
+ */
+ 
++// MinGW-targeting compilers have no structured exception handling.
++#if defined (__MINGW32__)
++ #define JUCE_ASIO_TRY   if (true)
++ #define JUCE_ASIO_CATCH else
++#else
++ #define JUCE_ASIO_TRY   __try
++ #define JUCE_ASIO_CATCH __except (EXCEPTION_EXECUTE_HANDLER)
++#endif
++
+ namespace juce
+ {
+ 
+@@ -1104,11 +1113,11 @@ private:
+ 
+         if (asioObject != nullptr)
+         {
+-            __try
++            JUCE_ASIO_TRY
+             {
+                 asioObject->Release();
+             }
+-            __except (EXCEPTION_EXECUTE_HANDLER) { releasedOK = false; }
++            JUCE_ASIO_CATCH { releasedOK = false; }
+ 
+             asioObject = nullptr;
+         }
+@@ -1132,12 +1141,12 @@ private:
+ 
+     bool tryCreatingDriver (bool& crashed)
+     {
+-        __try
++        JUCE_ASIO_TRY
+         {
+             return CoCreateInstance (classId, 0, CLSCTX_INPROC_SERVER,
+                                      classId, (void**) &asioObject) == S_OK;
+         }
+-        __except (EXCEPTION_EXECUTE_HANDLER) { crashed = true; }
++        JUCE_ASIO_CATCH { crashed = true; }
+         return false;
+     }
+ 
+diff --git a/modules/juce_audio_processors/processors/juce_AudioPluginInstance.h b/modules/juce_audio_processors/processors/juce_AudioPluginInstance.h
+index 2f70906..5bb2a54 100644
+--- a/modules/juce_audio_processors/processors/juce_AudioPluginInstance.h
++++ b/modules/juce_audio_processors/processors/juce_AudioPluginInstance.h
+@@ -169,8 +169,6 @@ protected:
+ 
+     AudioPluginInstance() = default;
+     AudioPluginInstance (const BusesProperties& ioLayouts) : AudioProcessor (ioLayouts) {}
+-    template <size_t numLayouts>
+-    AudioPluginInstance (const short channelLayoutList[numLayouts][2]) : AudioProcessor (channelLayoutList) {}
+ 
+ private:
+     // It's not safe to add a plain AudioProcessorParameter to an AudioPluginInstance.
+diff --git a/modules/juce_core/system/juce_TargetPlatform.h b/modules/juce_core/system/juce_TargetPlatform.h
+index ee433d3..8c8b56a 100644
+--- a/modules/juce_core/system/juce_TargetPlatform.h
++++ b/modules/juce_core/system/juce_TargetPlatform.h
+@@ -109,10 +109,14 @@
+     #define JUCE_DEBUG 1
+   #endif
+ 
+-  #ifdef __MINGW32__
++  #if defined(__MINGW32__) && ! defined (LOOM_ALLOW_MINGW)
+     #error "MinGW is not supported. Please use an alternative compiler."
+   #endif
+ 
++  #if defined (__MINGW32__) && ! defined (JUCE_64BIT)
++    #define JUCE_64BIT 1
++  #endif
++
+   /** If defined, this indicates that the processor is little-endian. */
+   #define JUCE_LITTLE_ENDIAN 1
+ 
+diff --git a/modules/juce_graphics/native/juce_Direct2DImage_windows.cpp b/modules/juce_graphics/native/juce_Direct2DImage_windows.cpp
+index de45cbe..ff2be37 100644
+--- a/modules/juce_graphics/native/juce_Direct2DImage_windows.cpp
++++ b/modules/juce_graphics/native/juce_Direct2DImage_windows.cpp
+@@ -949,7 +949,7 @@ void Direct2DPixelData::desaturateInArea (Rectangle<int> b)
+         }
+ 
+         effect->SetInput (0, input);
+-        effect->SetValue (D2D1_SATURATION_PROP_SATURATION, 0.0f);
++        effect->SetValue ((UINT32) 0 /* D2D1_SATURATION_PROP_SATURATION */, 0.0f);
+         return effect;
+     });
+ }
+diff --git a/modules/juce_graphics/native/juce_DirectX_windows.cpp b/modules/juce_graphics/native/juce_DirectX_windows.cpp
+index e8f5079..36144e7 100644
+--- a/modules/juce_graphics/native/juce_DirectX_windows.cpp
++++ b/modules/juce_graphics/native/juce_DirectX_windows.cpp
+@@ -613,7 +613,7 @@ DxgiAdapter::Ptr Direct2DDeviceResources::findAdapter (const DxgiAdapters& adapt
+ 
+     ComSmartPtr<IDXGIDevice> device;
+     JUCE_BEGIN_IGNORE_WARNINGS_GCC_LIKE ("-Wlanguage-extension-token")
+-    surface->GetDevice (__uuidof (device), (void**) device.resetAndGetPointerAddress());
++    surface->GetDevice (__uuidof (IDXGIDevice), (void**) device.resetAndGetPointerAddress());
+     JUCE_END_IGNORE_WARNINGS_GCC_LIKE
+ 
+     return findAdapter (adapters, device);
+diff --git a/modules/juce_gui_basics/native/accessibility/juce_UIATextProvider_windows.h b/modules/juce_gui_basics/native/accessibility/juce_UIATextProvider_windows.h
+index 5bb60af..fd3d598 100644
+--- a/modules/juce_gui_basics/native/accessibility/juce_UIATextProvider_windows.h
++++ b/modules/juce_gui_basics/native/accessibility/juce_UIATextProvider_windows.h
+@@ -324,15 +324,15 @@ private:
+                     {
+                         auto cursorPos = textInterface.getTextInsertionOffset();
+ 
+-                        auto caretPos = [&]
++                        auto caretPos = [&]() -> int
+                         {
+                             if (cursorPos == 0)
+-                                return CaretPosition_BeginningOfLine;
++                                return 2 /* BeginningOfLine */;
+ 
+                             if (cursorPos == textInterface.getTotalNumCharacters())
+-                                return CaretPosition_EndOfLine;
++                                return 1 /* EndOfLine */;
+ 
+-                            return CaretPosition_Unknown;
++                            return 0 /* Unknown */;
+                         }();
+ 
+                         VariantHelpers::setInt (caretPos, pRetVal);
+diff --git a/modules/juce_gui_basics/native/juce_Direct2DHwndContext_windows.cpp b/modules/juce_gui_basics/native/juce_Direct2DHwndContext_windows.cpp
+index adb1e3b..14d88e5 100644
+--- a/modules/juce_gui_basics/native/juce_Direct2DHwndContext_windows.cpp
++++ b/modules/juce_gui_basics/native/juce_Direct2DHwndContext_windows.cpp
+@@ -141,7 +141,7 @@ public:
+ 
+         ComSmartPtr<IDXGIDevice> device;
+         JUCE_BEGIN_IGNORE_WARNINGS_GCC_LIKE ("-Wlanguage-extension-token")
+-        chain->GetDevice (__uuidof (device), (void**) device.resetAndGetPointerAddress());
++        chain->GetDevice (__uuidof (IDXGIDevice), (void**) device.resetAndGetPointerAddress());
+         JUCE_END_IGNORE_WARNINGS_GCC_LIKE
+ 
+         createBuffer (Direct2DDeviceResources::findAdapter (directX->adapters, device));
+@@ -193,7 +193,7 @@ private:
+ 
+         ComSmartPtr<IDXGISurface> surface;
+         JUCE_BEGIN_IGNORE_WARNINGS_GCC_LIKE ("-Wlanguage-extension-token")
+-        if (const auto hr = chain->GetBuffer (0, __uuidof (surface), reinterpret_cast<void**> (surface.resetAndGetPointerAddress())); FAILED (hr))
++        if (const auto hr = chain->GetBuffer (0, __uuidof (IDXGISurface), reinterpret_cast<void**> (surface.resetAndGetPointerAddress())); FAILED (hr))
+             return nullptr;
+         JUCE_END_IGNORE_WARNINGS_GCC_LIKE
+ 
+diff --git a/modules/juce_gui_basics/native/juce_VBlank_windows.cpp b/modules/juce_gui_basics/native/juce_VBlank_windows.cpp
+index 93e2bde..8eb72b4 100644
+--- a/modules/juce_gui_basics/native/juce_VBlank_windows.cpp
++++ b/modules/juce_gui_basics/native/juce_VBlank_windows.cpp
+@@ -117,7 +117,11 @@ private:
+     {
+         for (;;)
+         {
+-            if (output->WaitForVBlank() == S_OK)
++            // Loom: a display that cannot report its vertical blank (asleep, or emulated) gets a steady
++            // 60 Hz tick instead. Without this the window never repaints and this thread never exits.
++            if (output->WaitForVBlank() != S_OK)
++                sleep (16);
++
+             {
+                 const auto now = Time::getMillisecondCounterHiRes();
+ 
+@@ -134,10 +138,6 @@ private:
+ 
+                 triggerAsyncUpdate();
+             }
+-            else
+-            {
+-                sleep (1);
+-            }
+         }
+     }
+ 

@@ -1,0 +1,16 @@
+Loom Studio is licensed under the GNU Affero General Public License v3 (LICENSE).
+It is built with:
+
+JUCE 8.0.10             AGPLv3                    https://github.com/juce-framework/JUCE
+Steinberg ASIO SDK      GPLv3 option              https://github.com/audiosdk/asio
+Steinberg VST3 SDK      GPLv3 option              https://github.com/steinbergmedia/vst3sdk
+LAME 3.100              LGPL 2.0 or later         https://lame.sourceforge.io (source in third_party/lame)
+Inter typeface          SIL Open Font License 1.1 https://github.com/rsms/inter
+
+JUCE includes its own third-party code (zlib, libpng, jpeglib, FLAC, Ogg Vorbis, HarfBuzz, SheenBidi and others)
+under permissive licences listed in JUCE's LICENSE.md.
+Factory sounds and the demo song were synthesised for this project by tools/ContentTool.cpp and
+contain no third-party samples. Use them in your music without restriction or credit.
+
+VST is a registered trademark of Steinberg Media Technologies GmbH.
+ASIO is a trademark and software of Steinberg Media Technologies GmbH.

@@ -1,0 +1,82 @@
+# Builds Loom with Visual Studio, tests it, scans it with Defender and starts it. On main, a new version is then published.
+name: Build
+on:
+  push:
+    paths-ignore: ["latest.json", "*.exe", "README.md"]
+permissions:
+  contents: write
+concurrency: build-${{ github.ref }}
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DLOOM_TEST_PLUGINS=ON
+      - name: Compile
+        shell: pwsh
+        run: |
+          cmake --build build --config Release --parallel -- -v:m -nologo > build.log
+          $code = $LASTEXITCODE
+          Select-String -Path build.log -Pattern 'error [A-Z]+\d+|fatal error' | ForEach-Object Line | Sort-Object -Unique | Select-Object -First 60
+          exit $code
+      - name: Test
+        shell: pwsh
+        run: |
+          git clone -q --depth 1 https://github.com/demberto/PyFLP "$env:RUNNER_TEMP\flp"
+          mkdir vst3 | Out-Null
+          Copy-Item build\LoomTestSynth_artefacts\Release\VST3\*.vst3, build\LoomTestEffect_artefacts\Release\VST3\*.vst3 vst3 -Recurse
+          New-Item -ItemType Directory vst3\Broken.vst3\Contents\x86_64-win | Out-Null
+          Set-Content vst3\Broken.vst3\Contents\x86_64-win\Broken.vst3 broken
+          $env:LOOM_VST3 = "$pwd\vst3"; $env:LOOM_FLP = "$env:RUNNER_TEMP\flp\tests\assets"
+          & build\LoomTests_artefacts\Release\LoomTests.exe > tests.log
+          $code = $LASTEXITCODE
+          Select-String -Path tests.log -Pattern '^FAILED|^ +FAIL|checks passed' | ForEach-Object Line
+          exit $code
+      - name: Package
+        shell: pwsh
+        run: |
+          if (Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe") { $env:PATH += ";${env:ProgramFiles(x86)}\NSIS" } else { choco install nsis -y --no-progress | Out-Null; $env:PATH += ";${env:ProgramFiles(x86)}\NSIS" }
+          tools\release.ps1 "$pwd\build" "$pwd\out"
+      - name: Scan with Defender
+        shell: pwsh
+        run: |
+          $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
+          Start-Service WinDefend -ErrorAction SilentlyContinue
+          & $mp -SignatureUpdate | Select-Object -Last 1
+          foreach ($f in @(Get-ChildItem out\*.exe) + @(Get-Item 'build\LoomStudio_artefacts\Release\Loom Studio.exe')) {
+            & $mp -Scan -ScanType 3 -File $f.FullName -DisableRemediation | Select-Object -Last 1
+            if ($LASTEXITCODE) { exit 1 }
+          }
+      - name: Install and start
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          $f = Get-Item out\*.exe
+          $p = Start-Process $f.FullName -ArgumentList '/S' -PassThru -Wait
+          $a = Start-Process "$env:LOCALAPPDATA\Programs\Loom Studio\Loom Studio.exe" -PassThru
+          Start-Sleep 12
+          $a.Refresh()
+          "setup exit $($p.ExitCode), running $(-not $a.HasExited), title '$($a.MainWindowTitle)'"
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $m = New-Object Drawing.Bitmap $b.Width, $b.Height
+          [Drawing.Graphics]::FromImage($m).CopyFromScreen(0, 0, 0, 0, $m.Size)
+          $io = New-Object IO.MemoryStream; (New-Object Drawing.Bitmap $m, 720, 540).Save($io, [Drawing.Imaging.ImageFormat]::Jpeg)
+          "SHOT " + [Convert]::ToBase64String($io.ToArray())
+          if ($a.HasExited -or $a.MainWindowTitle -ne 'Loom Studio') { exit 1 }
+          Stop-Process $a
+      - name: Publish a new version
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        run: |
+          $new = Get-Content out\latest.json -Raw | ConvertFrom-Json
+          $old = Get-Content latest.json -Raw | ConvertFrom-Json
+          if ([version]$new.version -le [version]$old.version) { "$($new.version) is already published."; exit 0 }
+          Copy-Item out\* . -Force
+          (Get-Content README.md -Raw) -replace 'LoomStudio-[\d.]+-setup\.exe', $new.file | Set-Content README.md -NoNewline
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add latest.json README.md $new.file
+          git commit -q -m "Loom Studio $($new.version)"
+          git push -q
