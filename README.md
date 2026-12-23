@@ -17,7 +17,7 @@ It downloads JUCE 8.0.10 and the ASIO SDK, builds, runs the tests and leaves the
 ## Build for Windows from Linux
 
 `tools/cross-build.sh` uses Zig's Clang and MinGW-w64 and also makes the portable zip and the installer.
-The released files were made this way.
+Handy for a quick check. The published files are built with Visual Studio by `.github/workflows/build.yml`.
 
 ## Layout
 

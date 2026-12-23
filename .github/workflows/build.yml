@@ -24,7 +24,7 @@ jobs:
       - name: Test
         shell: pwsh
         run: |
-          git clone -q --depth 1 https://github.com/demberto/PyFLP "$env:RUNNER_TEMP\flp"
+          git clone -q https://github.com/demberto/PyFLP "$env:RUNNER_TEMP\flp"; git -C "$env:RUNNER_TEMP\flp" checkout -q f937126b888ce94271bfea631b89166c74056530
           mkdir vst3 | Out-Null
           Copy-Item build\LoomTestSynth_artefacts\Release\VST3\*.vst3, build\LoomTestEffect_artefacts\Release\VST3\*.vst3 vst3 -Recurse
           New-Item -ItemType Directory vst3\Broken.vst3\Contents\x86_64-win | Out-Null
