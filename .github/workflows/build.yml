@@ -17,7 +17,7 @@ jobs:
       - name: Compile
         shell: pwsh
         run: |
-          cmake --build build --config Release --parallel -- -v:m -nologo > build.log
+          cmake --build build --config Release --parallel -- '-verbosity:minimal' '-nologo' > build.log
           $code = $LASTEXITCODE
           Select-String -Path build.log -Pattern 'error [A-Z]+\d+|fatal error' | ForEach-Object Line | Sort-Object -Unique | Select-Object -First 60
           exit $code
