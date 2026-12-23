@@ -26,6 +26,7 @@ jobs:
             $io = New-Object IO.MemoryStream; $m.Save($io, [Drawing.Imaging.ImageFormat]::Jpeg)
             "SHOT $name $($b.Width)x$($b.Height) " + [Convert]::ToBase64String($io.ToArray())
           }
+          "live: $((Invoke-RestMethod https://raw.githubusercontent.com/Danguhh/loom-studio/main/latest.json).version)"
           $want = (Get-Content latest.json -Raw | ConvertFrom-Json).version
           Start-Process ".\LoomStudio-${{ matrix.from }}-setup.exe" -ArgumentList '/S' -Wait
           $exe = "$env:LOCALAPPDATA\Programs\Loom Studio\Loom Studio.exe"
