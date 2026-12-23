@@ -1,0 +1,47 @@
+# Scans the published setup with Microsoft Defender and starts the app on a real Windows machine.
+name: Check on Windows
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/check.yml", "latest.json"]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Update Defender
+        shell: pwsh
+        run: |
+          Set-MpPreference -DisableArchiveScanning $false -MAPSReporting Advanced -SubmitSamplesConsent NeverSend -ErrorAction Continue
+          Update-MpSignature -ErrorAction Continue
+          Get-MpComputerStatus | Format-List AMRunningMode, AntivirusEnabled, RealTimeProtectionEnabled, AntivirusSignatureVersion, AntivirusSignatureLastUpdated
+      - name: Scan
+        shell: pwsh
+        run: |
+          $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
+          foreach ($f in Get-ChildItem *.exe) { "== $($f.Name)"; & $mp -Scan -ScanType 3 -File $f.FullName -DisableRemediation; "exit $LASTEXITCODE" }
+          Get-MpThreatDetection | Format-List ThreatID, Resources, DetectionSourceTypeID
+          Get-MpThreat | Format-List ThreatName, SeverityID, Resources
+          exit 0
+      - name: Install and start
+        shell: pwsh
+        run: |
+          $v = (Get-Content latest.json | ConvertFrom-Json)
+          $p = Start-Process ".\$($v.file)" -ArgumentList "/S" -PassThru -Wait; "setup exit $($p.ExitCode)"
+          $exe = "$env:LOCALAPPDATA\Programs\Loom Studio\Loom Studio.exe"; Test-Path $exe
+          & "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -Scan -ScanType 3 -File $exe -DisableRemediation; "exit $LASTEXITCODE"
+          $a = Start-Process $exe -PassThru; Start-Sleep 12; $a.Refresh()
+          "running: $(-not $a.HasExited)  exit: $($a.ExitCode)  title: $($a.MainWindowTitle)"
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $m = New-Object Drawing.Bitmap $b.Width, $b.Height
+          [Drawing.Graphics]::FromImage($m).CopyFromScreen(0, 0, 0, 0, $m.Size); $m.Save("$pwd\screen.png")
+          Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Level = 1, 2 } -MaxEvents 5 -ErrorAction SilentlyContinue | Format-List TimeCreated, Message
+          if ($a.HasExited) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screen
+          path: screen.png
