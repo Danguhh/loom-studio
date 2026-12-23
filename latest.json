@@ -1,7 +1,7 @@
 {
- "version": "0.3.2",
- "file": "LoomStudio-0.3.2-setup.exe",
- "size": 15561130,
- "sha256": "1543650fb0b31ae1604c3a61458412c4b0968bf191c0e697464f1a6f3f612121",
- "changelog": "## 0.3.2 - 2026-12-23\n- Loom updates itself: it tells you when a new version is out, shows what changed, then installs it and starts again\n- See what changed in every version under \"Updates\" in the menu\n- Fixed: a black console window opened next to Loom\n\n## 0.3.1 - 2026-12-23\n- Fixed: Loom did not start on Windows (\"Entry Point Not Found\")\n\n## 0.3.0 - 2026-12-23\n- Open FL Studio projects (.flp): notes, patterns, playlist, tempo and mixer levels\n- VST3 instruments and effects\n- Automation for any knob: right-click it, or record the movement\n- Record audio on a track, with a take for every loop\n- Capture: keep what you just played without having pressed record\n- Sidechain on the compressor\n- MIDI import and export, MP3 and FLAC export\n\n## 0.2.0 - 2026-12-23\n- Start screen with all your beats\n- 8 styles to start from, and a helper that suggests what to add\n- 7 new instruments, sample chopping, time stretching and chord progressions\n- A cleaner interface\n\n## 0.1.0 - 2026-12-22\n- First version: Beat, Compose, Arrange and Mix\n"
+ "version": "0.3.3",
+ "file": "LoomStudio-0.3.3-setup.exe",
+ "size": 15517540,
+ "sha256": "a70e217bd1ee5c142f74cf4bd70317199ea3270b3caabefa23dc6851438adb1d",
+ "changelog": "## 0.3.3 - 2026-12-23\n- Updates download more reliably\n\n## 0.3.2 - 2026-12-23\n- Loom updates itself: it tells you when a new version is out, shows what changed, then installs it and starts again\n- See what changed in every version under \"Updates\" in the menu\n- Fixed: a black console window opened next to Loom\n\n## 0.3.1 - 2026-12-23\n- Fixed: Loom did not start on Windows (\"Entry Point Not Found\")\n\n## 0.3.0 - 2026-12-23\n- Open FL Studio projects (.flp): notes, patterns, playlist, tempo and mixer levels\n- VST3 instruments and effects\n- Automation for any knob: right-click it, or record the movement\n- Record audio on a track, with a take for every loop\n- Capture: keep what you just played without having pressed record\n- Sidechain on the compressor\n- MIDI import and export, MP3 and FLAC export\n\n## 0.2.0 - 2026-12-23\n- Start screen with all your beats\n- 8 styles to start from, and a helper that suggests what to add\n- 7 new instruments, sample chopping, time stretching and chord progressions\n- A cleaner interface\n\n## 0.1.0 - 2026-12-22\n- First version: Beat, Compose, Arrange and Mix\n"
 }
