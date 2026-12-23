@@ -8,13 +8,21 @@ permissions:
   contents: read
 jobs:
   check:
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025, windows-11-arm]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: Update Defender
         shell: pwsh
         run: |
+          Get-Service WinDefend, WdNisSvc, Sense -ErrorAction SilentlyContinue | Format-Table Name, Status, StartType
+          Remove-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender' -Name DisableAntiSpyware -ErrorAction SilentlyContinue
+          Start-Service WinDefend -ErrorAction Continue
+          Start-Sleep 5
           Set-MpPreference -DisableArchiveScanning $false -MAPSReporting Advanced -SubmitSamplesConsent NeverSend -ErrorAction Continue
           Update-MpSignature -ErrorAction Continue
           Get-MpComputerStatus | Format-List AMRunningMode, AntivirusEnabled, RealTimeProtectionEnabled, AntivirusSignatureVersion, AntivirusSignatureLastUpdated
@@ -39,9 +47,8 @@ jobs:
           $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $m = New-Object Drawing.Bitmap $b.Width, $b.Height
           [Drawing.Graphics]::FromImage($m).CopyFromScreen(0, 0, 0, 0, $m.Size); $m.Save("$pwd\screen.png")
           Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Level = 1, 2 } -MaxEvents 5 -ErrorAction SilentlyContinue | Format-List TimeCreated, Message
+          $s = New-Object Drawing.Bitmap $m, 720, ([int](720 * $m.Height / $m.Width))
+          $io = New-Object IO.MemoryStream; $s.Save($io, [Drawing.Imaging.ImageFormat]::Jpeg)
+          "SHOT " + [Convert]::ToBase64String($io.ToArray())
           if ($a.HasExited) { exit 1 }
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: screen
-          path: screen.png
+          exit 0
