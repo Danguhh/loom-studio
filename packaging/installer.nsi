@@ -1,7 +1,6 @@
 ; Per-user installer: no administrator rights needed.
 ; makensis -DSTAGE=<portable folder> -DOUT=<setup.exe> installer.nsi
 Unicode true
-Target amd64-unicode
 !include "MUI2.nsh"
 !include "FileFunc.nsh"
 !define NAME "Loom Studio"
